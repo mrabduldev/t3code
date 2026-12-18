@@ -32,7 +32,7 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            runner: macos-15
+            runner: macos-26
             script: dist:desktop:dmg:arm64
             artifact: desktop-mac-arm64
             optional: false
@@ -74,18 +74,23 @@ jobs:
           run-install: false
 
       - name: Install dependencies
-        run: vp install
+        shell: bash
+        run: |
+          set -o pipefail
+          vp install 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Install Linux desktop build libraries
         if: runner.os == 'Linux'
         run: |
+          set -o pipefail
           sudo apt-get update
-          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Set version and public configuration
         shell: bash
         run: |
-          node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}"
+          set -o pipefail
+          node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
           # Public T3 Connect identifiers (Clerk publishable key, relay URL).
           cp .env.example .env
 
@@ -97,7 +102,7 @@ jobs:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
         run: |
           set -o pipefail
-          vp run ${{ matrix.script }} --build-version "${{ steps.version.outputs.version }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          vp run ${{ matrix.script }} --build-version "${{ steps.version.outputs.version }}" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       # Run logs need a signed-in GitHub session; a failed build's log goes to a branch instead.
       - name: Publish failed build log
