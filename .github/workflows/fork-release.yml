@@ -1,0 +1,155 @@
+name: Fork release
+
+# Builds unsigned desktop apps for this fork on GitHub-hosted runners and
+# publishes them as a GitHub Release. Push a tag named `fork-v<version>`.
+# The upstream release workflow signs, notarizes and deploys, none of which a
+# fork can do, so it stays untouched and never runs here.
+
+on:
+  push:
+    tags:
+      - "fork-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    # macOS is the build this fork's owner runs; the others ship when they build.
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS arm64
+            runner: macos-15
+            script: dist:desktop:dmg:arm64
+            artifact: desktop-mac-arm64
+            optional: false
+          - label: Linux x64
+            runner: ubuntu-24.04
+            script: dist:desktop:linux
+            artifact: desktop-linux-x64
+            optional: true
+          - label: Windows x64
+            runner: windows-2025
+            script: dist:desktop:win:x64
+            artifact: desktop-win-x64
+            optional: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#fork-v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not name a version." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Install dependencies
+        run: vp install
+
+      - name: Install Linux desktop build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+
+      - name: Set version and public configuration
+        shell: bash
+        run: |
+          node scripts/update-release-package-versions.ts "${{ steps.version.outputs.version }}"
+          # Public T3 Connect identifiers (Clerk publishable key, relay URL).
+          cp .env.example .env
+
+      - name: Build desktop artifact
+        shell: bash
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+          # In-app updates follow this fork's releases, not upstream's.
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+        run: vp run ${{ matrix.script }} --build-version "${{ steps.version.outputs.version }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.exe
+            release/*.yml
+            release/*.blockmap
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Publish release
+    needs: build
+    if: ${{ !cancelled() && github.repository != 'pingdotgg/t3code' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Require the macOS build
+        run: ls artifacts/*.dmg
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Project-first sidebar build of T3 Code, from the `feat/project-first-sidebar` branch of this fork.
+
+          ## What is new
+
+          - **Project rail.** Projects have their own column beside the thread list. Collapsed it shows icons with tooltips; expanded it shows icons and names. Click a project to show only its threads; Cmd/Ctrl-click adds a project to the selection; "All projects" clears it.
+          - **Project activity.** Each project shows a status dot (needs you, failed, working, done) and, when expanded, how many of its threads are running.
+          - **Project actions.** Right-click a project for new thread, rename, pin, copy path, settings and archive. Drag projects to reorder them. The + button adds a project.
+          - **Thread filter.** The filter button in the thread header narrows the list by status (Running, Waiting, Blocked, Failed, Completed, Idle) and by agent.
+
+          ## Installing
+
+          These builds are unsigned and use the same app id as the official T3 Code, so installing one replaces an official install and uses its data. In-app updates follow this fork's releases.
+
+          On macOS they are not notarized. Open the DMG, drag the app to Applications, then run `xattr -cr "/Applications/T3 Code.app"` once before the first launch (or right-click the app and choose Open).
+          NOTES
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --title "T3 Code project-first sidebar ${GITHUB_REF_NAME#fork-v}" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA"
