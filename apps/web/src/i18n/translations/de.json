@@ -13779,7 +13779,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -15358,7 +15368,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15387,10 +15404,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16090,7 +16121,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -18117,6 +18157,8 @@
   "c2f0a1ca6aa41d1e": "Füge über die Seitenleiste ein Projekt hinzu, um es hier zu konfigurieren.",
   "fcb3e06b291f007b": "Projekttitel darf nicht leer sein",
   "beb08f0a87c17a7a": "Projekt konnte nicht umbenannt werden",
+  "39519a412d9bc355": ["Archive project \"", ["name"], "\"?"],
+  "015b6e6e3affd79c": "Its threads and files are kept. You can unarchive it from its project settings.",
   "fcd608ad734737d9": "Projektsymbol konnte nicht aktualisiert werden",
   "e74d12d1f5e705c4": ["„", ["title"], "“ konnte nicht entfernt werden"],
   "f6847180c0cc3391": ["Checkout ", ["path"], " entfernen"],
@@ -21694,6 +21736,10 @@
     ]
   ],
   "5d951bbad16901a1": "Angeheftet",
+  "5db65a3fb3727e8d": ", needs you",
+  "b88f5f5336962bb5": ", failed",
+  "fb152758d83ac493": ", done",
+  "c5d5dbb2f6a03315": ", working",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -22779,6 +22825,8 @@
   "7ac83c5d3de4625e": [["names"], " und ", ["count"], " weitere"],
   "2b2b26d531b9208f": [["count"], " parallel"],
   "fcec2af28d2309e2": [["count"], " laufen"],
+  "602e5bc28477e798": "Collapse projects",
+  "6007d2eaf9a5e295": "Expand projects",
   "d705a8ecb8581a52": "Fragt dich",
   "59242bf7656eda70": "Pausiert",
   "8abb35a2b7c99f0a": "Bisherige Schritte",
@@ -23599,6 +23647,7 @@
   "3929694003d683ca": "Löschen…",
   "fcdec2506ba52c87": "Organisieren",
   "73d28359cd450c43": "Umbenennen…",
+  "d0d71d3cd006e0d1": "Archive project",
   "1d0c0c1419decff5": "Anheften",
   "aefb74928bd5de6a": "Erledigen",
   "4412f47232ce48f8": "Übergeben",
@@ -23799,8 +23848,21 @@
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
@@ -23824,11 +23886,21 @@
     " in den Versionskontrolle-Einstellungen."
   ],
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " das Standardkonto."
   ],
   "4e1b110c75783939": "Überschreibung entfernen",
