@@ -31,7 +31,7 @@ jobs:
       matrix:
         include:
           - label: macOS arm64
-            runner: macos-26
+            runner: macos-15
             script: dist:desktop:dmg:arm64
             artifact: desktop-mac-arm64
             optional: false
@@ -43,6 +43,19 @@ jobs:
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
+
+      # A native helper needs the macOS 26 SDK; the image's default Xcode is older.
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [[ -z "$xcode" ]]; then
+            ls -d /Applications/Xcode*.app | tee "$RUNNER_TEMP/build.log"
+            echo "No Xcode 26 on this image." | tee -a "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
 
       - name: Resolve version
         id: version
