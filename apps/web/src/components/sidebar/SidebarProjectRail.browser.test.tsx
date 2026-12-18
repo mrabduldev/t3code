@@ -76,9 +76,7 @@ it("selects a project, then expands to show names", async () => {
   });
   const openAddProject = vi.fn();
 
-  await using screen = await render(
-    <Harness groups={groups} onOpenAddProject={openAddProject} />,
-  );
+  await using screen = await render(<Harness groups={groups} onOpenAddProject={openAddProject} />);
 
   const all = screen.getByRole("button", { name: "All projects" });
   const api = screen.getByRole("button", { name: "api" });
