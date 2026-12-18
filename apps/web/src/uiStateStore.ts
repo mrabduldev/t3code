@@ -30,6 +30,7 @@ export interface PersistedUiState {
   sidebarProjectScopeKey?: string | null;
   sidebarProjectScopeKeys?: string[];
   sidebarExcludedEnvironmentIds?: string[];
+  sidebarProjectRailExpanded?: boolean;
   pullRequestMergeMethod?: string;
 }
 
@@ -38,6 +39,7 @@ export interface UiProjectState {
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
   sidebarExcludedEnvironmentIds: EnvironmentId[];
+  sidebarProjectRailExpanded: boolean;
 }
 
 export interface UiThreadState {
@@ -60,6 +62,7 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   sidebarExcludedEnvironmentIds: [],
+  sidebarProjectRailExpanded: false,
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -151,6 +154,7 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
     ),
+    sidebarProjectRailExpanded: parsed.sidebarProjectRailExpanded === true,
     pullRequestMergeMethod: isPullRequestMergeMethod(parsed.pullRequestMergeMethod)
       ? parsed.pullRequestMergeMethod
       : initialState.pullRequestMergeMethod,
@@ -201,6 +205,7 @@ export function persistState(state: UiState): boolean {
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
+        sidebarProjectRailExpanded: state.sidebarProjectRailExpanded,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
@@ -371,6 +376,7 @@ interface UiStateStore extends UiState {
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
+  setSidebarProjectRailExpanded: (expanded: boolean) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (groups: readonly ProjectOrderGroup[], from: number, to: number) => void;
 }
@@ -427,6 +433,12 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   setSidebarProjectScopeKeys: (projectKeys) =>
     set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
+  setSidebarProjectRailExpanded: (expanded) =>
+    set((state) =>
+      state.sidebarProjectRailExpanded === expanded
+        ? state
+        : { ...state, sidebarProjectRailExpanded: expanded },
+    ),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
   reorderProjects: (groups, from, to) => set((state) => reorderProjects(state, groups, from, to)),
@@ -447,6 +459,9 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
+  }
+  if (state.sidebarProjectRailExpanded !== previous.sidebarProjectRailExpanded) {
+    pendingPreferences.sidebarProjectRailExpanded = state.sidebarProjectRailExpanded;
   }
   if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
     pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;

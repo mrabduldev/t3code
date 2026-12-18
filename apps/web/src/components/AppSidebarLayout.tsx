@@ -42,6 +42,7 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
+import { useUiStateStore } from "../uiStateStore";
 import ThreadSidebar from "./Sidebar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
@@ -49,6 +50,8 @@ import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import { useSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
 import {
   clampThreadSidebarWidth,
+  PROJECT_RAIL_COLLAPSED_WIDTH_REM,
+  PROJECT_RAIL_EXPANDED_WIDTH_REM,
   resolveInitialThreadSidebarWidth,
   resolveThreadSidebarMaximumWidth,
   resolveThreadSidebarMinimumWidth,
@@ -449,7 +452,16 @@ export function AppSidebarLayout({
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const [brandWidth, setBrandWidth] = useState(0);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
+  const projectRailExpanded = useUiStateStore((store) => store.sidebarProjectRailExpanded);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(
+    brandWidth,
+    interfaceFontSize,
+    showSidebar
+      ? projectRailExpanded
+        ? PROJECT_RAIL_EXPANDED_WIDTH_REM
+        : PROJECT_RAIL_COLLAPSED_WIDTH_REM
+      : 0,
+  );
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
     try {

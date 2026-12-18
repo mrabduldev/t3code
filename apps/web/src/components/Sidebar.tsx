@@ -140,13 +140,13 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { useProjectPin } from "../hooks/useProjectGroupUpdate";
+import { useProjectGroupUpdate, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerAdvanceToNextThread } from "../advanceToNextThread";
 import { registerSettleAndAdvance, registerSnoozeAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import {
@@ -272,7 +272,9 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { SidebarProjectRail } from "./sidebar/SidebarProjectRail";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+import { projectGroupTitleNeedsUpdate } from "./settings/ProjectSettingsPanel.logic";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -1445,6 +1447,116 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "project-settings":
             openProjectSettings(group);
+            return;
+        }
+      })();
+    },
+  );
+
+  const projectRailExpanded = useUiStateStore((store) => store.sidebarProjectRailExpanded);
+  const setProjectRailExpanded = useUiStateStore((store) => store.setSidebarProjectRailExpanded);
+  const toggleProjectRail = useStableCallback(() => setProjectRailExpanded(!projectRailExpanded));
+  const { updateProjectGroup } = useProjectGroupUpdate();
+  const [renamingProjectKey, setRenamingProjectKey] = useState<string | null>(null);
+  const cancelProjectRename = useStableCallback(() => setRenamingProjectKey(null));
+  const commitProjectRename = useStableCallback((group: SidebarProjectSnapshot, value: string) => {
+    setRenamingProjectKey(null);
+    const title = value.trim();
+    if (!title) {
+      toastManager.add({ type: "warning", title: gt`Project title cannot be empty` });
+      return;
+    }
+    if (!projectGroupTitleNeedsUpdate(group.memberProjects, title, title !== group.displayName)) {
+      return;
+    }
+    void updateProjectGroup(group.memberProjects, { title }, gt`Failed to rename project`);
+  });
+  const selectAllProjects = useStableCallback(() => setProjectScopeKeys([]));
+  const selectRailProject = useStableCallback(
+    (group: SidebarProjectSnapshot, additive: boolean) => {
+      if (additive) toggleProjectScopeKey(group.projectKey);
+      else setProjectScopeKeys([group.projectKey]);
+    },
+  );
+  // A drag in a sorted rail starts from the order on screen, then keeps it as the manual order.
+  const dropRailProject = useStableCallback((target: SidebarProjectSnapshot) => {
+    dropProject(target);
+    if (!manualProjectOrder) void updateClientSettings({ sidebarProjectSortOrder: "manual" });
+  });
+  const archiveRailProject = async (group: SidebarProjectSnapshot) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const confirmed = await settlePromise(() =>
+      api.dialogs.confirm(
+        [
+          gt`Archive project "${{ name: group.displayName }}"?`,
+          gt`Its threads and files are kept. You can unarchive it from its project settings.`,
+        ].join("\n"),
+      ),
+    );
+    if (confirmed._tag === "Failure" || !confirmed.value) return;
+    void updateProjectGroup(group.memberProjects, { archived: true }, gt`Failed to archive project`);
+  };
+  const handleProjectRailContextMenu = useStableCallback(
+    (
+      group: SidebarProjectSnapshot,
+      position: { x: number; y: number },
+      source: ContextMenuSource,
+    ) => {
+      const api = readLocalApi();
+      if (!api) return;
+      const canOrganize = canPinProject(group);
+      void (async () => {
+        const clicked = await settlePromise(() =>
+          api.contextMenu.show(
+            [
+              { id: "new-thread", label: gt`New thread`, icon: "message-square-plus" },
+              { id: "rename", label: gt`Rename…`, icon: "pencil" },
+              ...(canOrganize
+                ? [
+                    group.pinned
+                      ? { id: "unpin", label: gt`Unpin project`, icon: "pin-off" }
+                      : { id: "pin", label: gt`Pin project`, icon: "pin" },
+                  ]
+                : []),
+              { id: "copy-path", label: gt`Copy path`, icon: "copy" },
+              { id: "project-settings", label: gt`Project settings`, icon: "settings" },
+              ...(canOrganize
+                ? [
+                    {
+                      id: "archive",
+                      label: gt`Archive project`,
+                      icon: "archive",
+                      separatorBefore: true,
+                    },
+                  ]
+                : []),
+            ],
+            position,
+            source,
+          ),
+        );
+        if (clicked._tag === "Failure") return;
+        switch (clicked.value) {
+          case "new-thread":
+            startThreadInProjectFolder(group);
+            return;
+          case "rename":
+            setProjectRailExpanded(true);
+            setRenamingProjectKey(group.projectKey);
+            return;
+          case "copy-path":
+            copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+            return;
+          case "pin":
+          case "unpin":
+            setProjectGroupPinned(group, clicked.value === "pin");
+            return;
+          case "project-settings":
+            openProjectSettings(group);
+            return;
+          case "archive":
+            void archiveRailProject(group);
             return;
         }
       })();
@@ -3732,6 +3844,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      <div className="flex min-h-0 flex-1 flex-row">
+        <SidebarProjectRail
+          groups={scopeGroups}
+          threads={threads}
+          projectScopeKeys={projectScopeKeys}
+          expanded={projectRailExpanded}
+          renamingProjectKey={renamingProjectKey}
+          draggedProject={draggedProject}
+          onDragProject={setDraggedProjectKey}
+          onDropProject={dropRailProject}
+          onToggleExpanded={toggleProjectRail}
+          onSelectAll={selectAllProjects}
+          onSelectProject={selectRailProject}
+          onRenameCommit={commitProjectRename}
+          onRenameCancel={cancelProjectRename}
+          onOpenAddProject={openAddProjectCommandPalette}
+          onContextMenu={handleProjectRailContextMenu}
+        />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
@@ -4496,6 +4627,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+        </div>
+      </div>
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );
