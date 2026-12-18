@@ -132,7 +132,10 @@ jobs:
           merge-multiple: true
 
       - name: Require the macOS build
-        run: ls artifacts/*.dmg
+        run: |
+          set -o pipefail
+          ls -lR artifacts 2>&1 | tee "$RUNNER_TEMP/publish.log"
+          find artifacts -name '*.dmg' | grep -q .
 
       - name: Publish
         env:
@@ -155,7 +158,24 @@ jobs:
 
           On macOS they are not notarized. Open the DMG, drag the app to Applications, then run `xattr -cr "/Applications/T3 Code.app"` once before the first launch (or right-click the app and choose Open).
           NOTES
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
+          set -o pipefail
+          mapfile -t assets < <(find artifacts -type f)
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
             --title "T3 Code project-first sidebar ${GITHUB_REF_NAME#fork-v}" \
             --notes-file notes.md \
-            --target "$GITHUB_SHA"
+            --verify-tag 2>&1 | tee -a "$RUNNER_TEMP/publish.log"
+
+      - name: Publish failed publish log
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/publish-log"
+          git init -q "$work"
+          cp "$RUNNER_TEMP/publish.log" "$work/publish.log" 2>/dev/null || echo "No publish output." > "$work/publish.log"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "release publish log for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-logs-publish
