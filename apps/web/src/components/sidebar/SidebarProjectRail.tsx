@@ -129,6 +129,7 @@ const ProjectRailRow = memo(function ProjectRailRow(props: {
         project={group}
         fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
         className="pointer-events-none size-4.5 shrink-0"
+        defer
       />
       {activity.dot ? (
         <span
@@ -235,7 +236,7 @@ const ProjectRailRow = memo(function ProjectRailRow(props: {
             {runningLabel ? (
               <span
                 aria-label={runningLabel}
-                className="shrink-0 rounded-full bg-info/16 px-1.5 text-[11px] leading-4 font-medium tabular-nums text-info-foreground"
+                className="shrink-0 rounded-full bg-info/16 px-1.5 text-2xs leading-4 font-medium tabular-nums text-info-foreground"
               >
                 {activity.running}
               </span>

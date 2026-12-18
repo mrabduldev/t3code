@@ -62,6 +62,7 @@ import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindSto
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
+  resolveThreadProviderStack,
 } from "@t3tools/client-runtime/state/models";
 import {
   parseScopedThreadKey,
@@ -273,6 +274,12 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectRail } from "./sidebar/SidebarProjectRail";
+import { SidebarThreadFilterMenu } from "./sidebar/SidebarThreadFilterMenu";
+import {
+  filterSidebarThreads,
+  isThreadFilterActive,
+  NO_THREAD_FILTER,
+} from "./sidebar/projectRail.logic";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { projectGroupTitleNeedsUpdate } from "./settings/ProjectSettingsPanel.logic";
 import {
@@ -1253,6 +1260,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef === null
       ? null
       : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+  const [threadFilter, setThreadFilter] = useState(NO_THREAD_FILTER);
+  const threadFilterActive = isThreadFilterActive(threadFilter);
+  const agentOfThread = (thread: EnvironmentThreadShell) =>
+    providerEntriesByEnvironment
+      .get(thread.environmentId)
+      ?.get(resolveThreadProviderStack(thread).at(-1) ?? "")?.displayName ?? null;
+  const threadAgents = [
+    ...new Set(listedThreads.flatMap((thread) => agentOfThread(thread) ?? [])),
+  ].toSorted((left, right) => left.localeCompare(right));
+  // The open thread stays listed, so a filter never hides the conversation on screen.
+  const filteredThreads = filterSidebarThreads(
+    listedThreads,
+    threadFilter,
+    agentOfThread,
+    (thread) => threadShellKey(thread) === routeRowThreadKey,
+  );
+  const changeThreadFilter = useStableCallback((next: typeof threadFilter) => {
+    clearSelection();
+    setThreadFilter(next);
+    scrollSidebarToTop(sidebarContentRef.current);
+  });
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -1610,7 +1638,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: listedThreads,
+    threads: filteredThreads,
     delegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
@@ -2571,7 +2599,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0);
+    (settledCount === 0 || scopedProjectGroups.length > 0 || threadFilterActive);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -3867,32 +3895,86 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           onContextMenu={handleProjectRailContextMenu}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <SidebarContent
-            ref={sidebarContentRef}
-            className={cn(
-              "min-h-full",
-              // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
-              dragState !== null &&
-                !isContextDrag &&
-                !groupOutlines.has(dragState.activeKey) &&
-                (dragState.activeSection === "pinned"
-                  ? "min-h-[calc(100%+1.5rem)]"
-                  : "min-h-[calc(100%+3rem)]"),
-            )}
-            fixedHeader={
-              <SidebarGroup
-                className="z-[1]"
-                onBlur={(event) => {
-                  const next = event.relatedTarget;
-                  if (
-                    next &&
-                    (event.currentTarget.contains(next) || next === clearSearchHistoryRef.current)
-                  ) {
-                    return;
-                  }
-                  setSearchFocused(false);
-                  if (showRecentSearches) setSearchHighlightKey(null);
-                }}
+      <SidebarContent
+        ref={sidebarContentRef}
+        className={cn(
+          "min-h-full",
+          // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
+          dragState !== null &&
+            !isContextDrag &&
+            !groupOutlines.has(dragState.activeKey) &&
+            (dragState.activeSection === "pinned"
+              ? "min-h-[calc(100%+1.5rem)]"
+              : "min-h-[calc(100%+3rem)]"),
+        )}
+        fixedHeader={
+          <SidebarGroup
+            className="z-[1]"
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (
+                next &&
+                (event.currentTarget.contains(next) || next === clearSearchHistoryRef.current)
+              ) {
+                return;
+              }
+              setSearchFocused(false);
+              if (showRecentSearches) setSearchHighlightKey(null);
+            }}
+          >
+            <SidebarThreadHeader
+              hasProjects={projects.length > 0 || excludedIds.length > 0}
+              projectScope={
+                <SidebarProjectScopeMenu
+                  environments={environments}
+                  excludedEnvironmentIds={excludedEnvironmentIds}
+                  onChangeEnvironmentFilter={changeEnvironmentFilter}
+                  scopeGroups={scopeGroups}
+                  scopedProjectGroups={scopedProjectGroups}
+                  projectScopeKeys={projectScopeKeys}
+                  showProjectEnvironments={showProjectEnvironments}
+                  primaryEnvironmentId={primaryEnvironmentId}
+                  environmentMachineById={environmentMachineById}
+                  keybindings={keybindings}
+                  onSetProjectScopeKeys={setProjectScopeKeys}
+                  onToggleProjectScopeKey={toggleProjectScopeKey}
+                  onOpenProjectSettings={openProjectSettings}
+                  onOpenAddProject={openAddProjectCommandPalette}
+                />
+              }
+              threadFilter={
+                <SidebarThreadFilterMenu
+                  filter={threadFilter}
+                  agents={threadAgents}
+                  onChange={changeThreadFilter}
+                />
+              }
+              onNewThread={handleNewThreadClick}
+              newThreadDisabled={projects.length === 0}
+              newThreadShortcutLabel={newThreadShortcutLabel}
+              newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
+              showNewThreadInProjectHint={!canReuseCurrentProject}
+              searchInputRef={threadSearchInputRef}
+              searchQuery={threadSearchQuery}
+              onSearchQueryChange={changeThreadSearch}
+              onSearchFocus={() => setSearchFocused(true)}
+              onSearchKeyDown={handleThreadSearchKeyDown}
+              isSearching={isSearchingThreads}
+              searchResultCount={searchResultKeys.length}
+              activeSearchResultIndex={activeSearchResultIndex}
+              onClearSearch={clearThreadSearch}
+            />
+          </SidebarGroup>
+        }
+      >
+        <SidebarGroup className="flex-1" role="presentation">
+          {showRecentSearches ? (
+            <>
+              <ul
+                id="sidebar-thread-search-results"
+                role="listbox"
+                aria-label={gt`Recent searches`}
+                className="flex flex-col gap-px"
               >
                 <SidebarThreadHeader
                   hasProjects={projects.length > 0 || excludedIds.length > 0}
@@ -4008,15 +4090,34 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     </Button>
                   </div>
                 </>
-              ) : null}
-              {isSearchingThreads ? (
-                threadSearchResults.length > 0 ? (
-                  <DndContext
-                    sensors={dndSensors}
-                    autoScroll={false}
-                    onDragStart={(event) => {
-                      contextDragKeyRef.current = String(event.active.id);
-                    }}
+              ) : threadFilterActive ? (
+                <>
+                  <span>
+                    <T>No threads match this filter</T>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => changeThreadFilter(NO_THREAD_FILTER)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <T>Clear filters</T>
+                  </button>
+                </>
+              ) : scopedProjectGroups.length > 0 ? (
+                <>
+                  <span>
+                    {settledCount > 0
+                      ? scopedProjectGroups.length > 1
+                        ? gt`No active threads in these projects`
+                        : gt`No active threads in ${{ project: scopedProjectGroups[0]!.displayName }}`
+                      : scopedProjectGroups.length > 1
+                        ? gt`No threads in these projects yet`
+                        : gt`No threads in ${{ project: scopedProjectGroups[0]!.displayName }} yet`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setProjectScopeKeys([])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     <ul
                       ref={searchResultsListRef}

@@ -1,10 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  resolveProjectFolderDot,
-  type ThreadListRowStatusInput,
-} from "@t3tools/client-runtime/state/thread-list";
+import { resolveProjectFolderDot } from "@t3tools/client-runtime/state/thread-list";
 import {
   resolveThreadListStatus,
+  type ThreadListRowStatusInput,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
 
@@ -25,7 +23,7 @@ type ThreadExecutionInput = ThreadListStatusInput & Pick<EnvironmentThreadShell,
  * One of six execution states for filters and counts. The row's own status pill
  * stays more specific; this folds it so every thread lands in exactly one state.
  */
-export function resolveThreadExecutionState(thread: ThreadExecutionInput): ThreadExecutionState {
+function resolveThreadExecutionState(thread: ThreadExecutionInput): ThreadExecutionState {
   const status = resolveThreadListStatus(thread);
   switch (status) {
     case "approval":
@@ -112,4 +110,31 @@ export function projectRailActivityOf(
   projectKey: string,
 ): ProjectRailActivity {
   return activity.get(projectKey) ?? NO_ACTIVITY;
+}
+
+export interface SidebarThreadFilter {
+  readonly state: ThreadExecutionState | null;
+  readonly agent: string | null;
+}
+
+export const NO_THREAD_FILTER: SidebarThreadFilter = { state: null, agent: null };
+
+export function isThreadFilterActive(filter: SidebarThreadFilter): boolean {
+  return filter.state !== null || filter.agent !== null;
+}
+
+/** Keeps the threads the filter matches. `keep` exempts a thread, such as the open one. */
+export function filterSidebarThreads<T extends ThreadExecutionInput>(
+  threads: readonly T[],
+  filter: SidebarThreadFilter,
+  agentOf: (thread: T) => string | null,
+  keep: (thread: T) => boolean,
+): readonly T[] {
+  if (!isThreadFilterActive(filter)) return threads;
+  return threads.filter(
+    (thread) =>
+      keep(thread) ||
+      ((filter.state === null || resolveThreadExecutionState(thread) === filter.state) &&
+        (filter.agent === null || agentOf(thread) === filter.agent)),
+  );
 }

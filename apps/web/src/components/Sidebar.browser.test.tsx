@@ -74,6 +74,8 @@ vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
+// These tests measure the thread list and the Projects menu; the rail loads its own project icons.
+vi.mock("./sidebar/SidebarProjectRail", () => ({ SidebarProjectRail: () => null }));
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
